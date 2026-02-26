@@ -11,7 +11,6 @@ import (
 	"log"
 	"math"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -70,7 +69,6 @@ func main() {
 	}
 	myTable := TableDbo{Name: "myTable", Columns: columns}
 
-	fmt.Println(myTable)
 	createTable(myTable)
 
 	pointerTable, _ := getTable(myTable.Name)
@@ -115,11 +113,26 @@ func main() {
 		"salary":    12345.0,
 	})
 
-	result := readTableFull(table)
-	fmt.Println("----------")
-	fmt.Println(result)
+	columns2 := []Column{
+		NewColumn("id", UInt, 8, true, true),
+		NewColumn("name", String, 10, false),
+	}
+	myTable2 := TableDbo{Name: "myTable2", Columns: columns2}
+	createTable(myTable2)
 
+	addTableEntry(myTable2, map[string]any{
+		"id":   uint64(1),
+		"name": "Hans",
+	})
+	addTableEntry(myTable2, map[string]any{
+		"id":   uint64(2),
+		"name": "Martina",
+	})
+
+	result := readTableFull(table)
 	displayTableResultInTableView(result)
+
+	displayTableResultInTableView(readTableFull(myTable2))
 }
 
 func createTable(table TableDbo, createSquenceTable ...bool) {
@@ -189,7 +202,6 @@ func addTableEntry(table TableDbo, data map[string]any) {
 
 	var tableConf TableDbo
 	err = json.Unmarshal(tableConfFile, &tableConf)
-	fmt.Println(tableConf)
 
 	columnCount := len(tableConf.Columns)
 	dataCount := len(data)
@@ -201,10 +213,6 @@ func addTableEntry(table TableDbo, data map[string]any) {
 
 	//for _, entry := range data {
 	for _, columname := range tableConf.Columns {
-		fmt.Println("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-		fmt.Println(columname.Name)
-		fmt.Println(data[columname.Name])
-
 		entryResult := AnyToByteArray(data[columname.Name], int(columname.DataLength))
 
 		content = append(content, entryResult...)
@@ -252,16 +260,12 @@ func readTableFull(table TableDbo) []map[string]any {
 
 	err = json.Unmarshal(tableConfFile, &tableConf)
 
-	fmt.Println(tableConf)
-
 	dataFile, err := os.ReadFile(tableDataFileName)
 	if err != nil {
 		fmt.Println("Error opening file:")
 		fmt.Println(err)
 		return nil
 	}
-
-	fmt.Println(dataFile)
 
 	// 1. split binary array into entries
 	// 2. read entry meta byte
@@ -290,15 +294,10 @@ func readTableFull(table TableDbo) []map[string]any {
 	}
 
 	for _, chunk := range chunks {
-		fmt.Println(string(chunk))
-		fmt.Println("Metabyte " + string(chunk[0]))
 		pointer := uint64(1)
 		resultEntry := make(map[string]any)
 		for _, col := range tableConf.Columns {
-			fmt.Println("Name: " + col.Name + " Length: " + strconv.FormatUint(col.DataLength, 10))
-			fmt.Println("Pointer: " + col.Name + " Length: " + strconv.FormatUint(col.DataLength, 10))
 			a := chunk[pointer : col.DataLength+pointer]
-			fmt.Println(string(a))
 			pointer += col.DataLength
 
 			var aVal any
@@ -327,15 +326,8 @@ func readTableFull(table TableDbo) []map[string]any {
 		}
 
 		result = append(result, resultEntry)
-		fmt.Println("----------------------------")
 
 	}
-
-	fmt.Println(byteCountPerEntry)
-	fmt.Println(len(dataFile) / byteCountPerEntry)
-	fmt.Println("}}}}}}}}}}}}}}}}}}}")
-	fmt.Println(len(chunks))
-
 	return result
 }
 
@@ -509,10 +501,6 @@ func AnyToByteArray(a any, length int) []byte {
 		}
 		result = []byte{isActiveByte}
 	}
-
-	fmt.Printf("Type of x: %T\n", a)
-	fmt.Println(len(result))
-
 	return result
 }
 
