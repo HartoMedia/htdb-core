@@ -52,7 +52,7 @@ type Column struct {
 	DataLength uint64    `json:"dataLength"`
 }
 
-type tableDbo struct {
+type TableDbo struct {
 	Name    string   `json:"name"`
 	Columns []Column `json:"columns"`
 }
@@ -68,27 +68,61 @@ func main() {
 		NewColumn("is_active", Boolean, 1, true),
 		NewColumn("salary", Float, 8, true),
 	}
-	myTable := tableDbo{Name: "myTable", Columns: columns}
+	myTable := TableDbo{Name: "myTable", Columns: columns}
 
 	fmt.Println(myTable)
 	createTable(myTable)
 
+	pointerTable, _ := getTable(myTable.Name)
+
+	table := *pointerTable
+
 	fmt.Println("----------")
 
-	addMyTableEntry(myTable, 1, "Hans", time.Date(1970, 1, 1, 0, 0, 0, 0, time.Local), true, 1.23)
-	addMyTableEntry(myTable, 2, "Martina", time.Date(1970, 10, 16, 0, 0, 0, 0, time.Local), false, 12.3)
-	addMyTableEntry(myTable, 3, "Älexandra", time.Date(2009, 11, 18, 0, 0, 0, 0, time.Local), true, 123.0)
-	addMyTableEntry(myTable, 4, "", time.Date(1960, 4, 8, 11, 11, 11, 11, time.UTC), true, 1234.0)
-	addMyTableEntry(myTable, 5, "Hans Joergen", time.Date(2008, 1, 8, 8, 16, 0, 0, time.UTC), true, 12345.0)
+	addTableEntry(table, map[string]any{
+		"id":        uint64(1),
+		"name":      "Hans",
+		"birthday":  time.Date(1970, 1, 1, 0, 0, 0, 0, time.Local),
+		"is_active": true,
+		"salary":    1.23,
+	})
+	addTableEntry(table, map[string]any{
+		"id":        uint64(2),
+		"name":      "Martina",
+		"birthday":  time.Date(1970, 10, 16, 0, 0, 0, 0, time.Local),
+		"is_active": false,
+		"salary":    12.3,
+	})
+	addTableEntry(table, map[string]any{
+		"id":        uint64(3),
+		"name":      "Älexandra",
+		"birthday":  time.Date(2009, 11, 18, 0, 0, 0, 0, time.Local),
+		"is_active": true,
+		"salary":    123.0,
+	})
+	addTableEntry(table, map[string]any{
+		"id":        uint64(4),
+		"name":      "",
+		"birthday":  time.Date(1960, 4, 8, 11, 11, 11, 11, time.UTC),
+		"is_active": true,
+		"salary":    1234.0,
+	})
+	addTableEntry(table, map[string]any{
+		"id":        uint64(5),
+		"name":      "Hans Joergen",
+		"birthday":  time.Date(2008, 1, 8, 8, 16, 0, 0, time.UTC),
+		"is_active": true,
+		"salary":    12345.0,
+	})
 
-	result := readMyTableFull(myTable)
+	result := readTableFull(table)
 	fmt.Println("----------")
 	fmt.Println(result)
 
 	displayTableResultInTableView(result)
 }
 
-func createTable(table tableDbo, createSquenceTable ...bool) {
+func createTable(table TableDbo, createSquenceTable ...bool) {
 	//createSquenceTableVal := false
 	//if len(createSquenceTable) > 0 {
 	//	createSquenceTableVal = createSquenceTable[0]
@@ -142,7 +176,7 @@ func createTable(table tableDbo, createSquenceTable ...bool) {
 	}
 }
 
-func addMyTableEntry(table tableDbo, id uint64, name string, birthday time.Time, isActive bool, salary float64) {
+func addTableEntry(table TableDbo, data map[string]any) {
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 	tableConfFileName := dbPath + table.Name + tableConfigFileEnding
 
@@ -153,11 +187,30 @@ func addMyTableEntry(table tableDbo, id uint64, name string, birthday time.Time,
 		return
 	}
 
-	var tableConf tableDbo
-
+	var tableConf TableDbo
 	err = json.Unmarshal(tableConfFile, &tableConf)
-
 	fmt.Println(tableConf)
+
+	columnCount := len(tableConf.Columns)
+	dataCount := len(data)
+	if columnCount != dataCount {
+		log.Fatalln("Column count (%d) does not match data count (%d)", columnCount, dataCount)
+	}
+
+	var content []byte
+
+	//for _, entry := range data {
+	for _, columname := range tableConf.Columns {
+		fmt.Println("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+		fmt.Println(columname.Name)
+		fmt.Println(data[columname.Name])
+
+		entryResult := AnyToByteArray(data[columname.Name], int(columname.DataLength))
+
+		content = append(content, entryResult...)
+	}
+
+	//}
 
 	dataFile, err := os.OpenFile(tableDataFileName, os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
@@ -167,46 +220,6 @@ func addMyTableEntry(table tableDbo, id uint64, name string, birthday time.Time,
 	}
 
 	metaByte := byte(0x01) // Example meta byte, for flags
-	nameColumn, found := tableConf.GetColumnByName("name")
-	if !found {
-		fmt.Println("Column name not found")
-	}
-	nameByte := StringToFixedByteArray(name, nameColumn.DataLength)
-
-	isActiveByte := byte(0x00)
-
-	switch isActive {
-	case true:
-		isActiveByte = byte(0xFF)
-	case false:
-		isActiveByte = byte(0x01)
-	}
-
-	isActiveByteArray := []byte{isActiveByte}
-
-	idByte := make([]byte, 8)
-
-	binary.BigEndian.PutUint64(idByte, id)
-
-	// Convert float64 → uint64 bits
-	salaryBits := math.Float64bits(salary)
-
-	// Create 8-byte slice
-	salaryBytes := make([]byte, 8)
-
-	// Choose byte order (LittleEndian or BigEndian)
-	binary.LittleEndian.PutUint64(salaryBytes, salaryBits)
-
-	birthdayBytes := make([]byte, 8)
-	binary.LittleEndian.PutUint64(birthdayBytes, uint64(birthday.UnixNano()))
-
-	content := ConcatBytes(
-		idByte,
-		nameByte,
-		birthdayBytes,
-		isActiveByteArray,
-		salaryBytes,
-	)
 
 	entry := append([]byte{metaByte}, content...)
 
@@ -224,7 +237,7 @@ func addMyTableEntry(table tableDbo, id uint64, name string, birthday time.Time,
 
 }
 
-func readMyTableFull(table tableDbo) []map[string]any {
+func readTableFull(table TableDbo) []map[string]any {
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 	tableConfFileName := dbPath + table.Name + tableConfigFileEnding
 
@@ -235,7 +248,7 @@ func readMyTableFull(table tableDbo) []map[string]any {
 		return nil
 	}
 
-	var tableConf tableDbo
+	var tableConf TableDbo
 
 	err = json.Unmarshal(tableConfFile, &tableConf)
 
@@ -268,6 +281,7 @@ func readMyTableFull(table tableDbo) []map[string]any {
 		end := i + byteCountPerEntry
 
 		if end > len(dataFile) {
+			//fmt.Println(string(end) + " und " + string(len(dataFile)))
 			log.Fatalln("Error reading entries: There are not enough bytes left in the file. The File is corrupt and can not be used by the Database. Fix it manually and never ever thouch those files again. ╚(•⌂•)╝")
 			return nil
 		}
@@ -396,7 +410,7 @@ func makeGray(s string) string {
 	return ansiGray + s + ansiReset
 }
 
-func TableToJSON(t tableDbo) (string, error) {
+func TableToJSON(t TableDbo) (string, error) {
 	jsonBytes, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
 		return "", err
@@ -405,12 +419,12 @@ func TableToJSON(t tableDbo) (string, error) {
 	return string(jsonBytes), nil
 }
 
-func NewColumn(name string, datatype Datatypes, dataLength uint64, isNullable bool, isPk ...bool) column {
+func NewColumn(name string, datatype Datatypes, dataLength uint64, isNullable bool, isPk ...bool) Column {
 	isPKVal := false
 	if len(isPk) > 0 {
 		isPKVal = isPk[0]
 	}
-	return column{
+	return Column{
 		Name:       name,
 		Datatype:   datatype,
 		IsPK:       isPKVal,
@@ -425,7 +439,7 @@ func StringToFixedByteArray(s string, length uint64) []byte {
 	return result
 }
 
-func (t *tableDbo) GetColumnByName(name string) (*column, bool) {
+func (t *TableDbo) GetColumnByName(name string) (*Column, bool) {
 	for i := range t.Columns {
 		if t.Columns[i].Name == name {
 			return &t.Columns[i], true
@@ -496,7 +510,25 @@ func AnyToByteArray(a any, length int) []byte {
 		result = []byte{isActiveByte}
 	}
 
+	fmt.Printf("Type of x: %T\n", a)
+	fmt.Println(len(result))
+
 	return result
+}
+
+func getTable(tableName string) (*TableDbo, error) {
+	tableConfFileName := dbPath + tableName + tableConfigFileEnding
+
+	tableConfFile, err := os.ReadFile(tableConfFileName)
+	if err != nil {
+		return nil, fmt.Errorf("Table does not exist: %s", tableName)
+	}
+
+	var tableConf TableDbo
+
+	err = json.Unmarshal(tableConfFile, &tableConf)
+
+	return &tableConf, nil
 }
 
 //func createSequenceTable() {
