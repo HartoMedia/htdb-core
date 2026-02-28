@@ -11,6 +11,8 @@ import (
 	"log"
 	"math"
 	"os"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -75,8 +77,6 @@ func main() {
 
 	table := *pointerTable
 
-	fmt.Println("----------")
-
 	addTableEntry(table, map[string]any{
 		"id":        uint64(1),
 		"name":      "Hans",
@@ -130,26 +130,36 @@ func main() {
 	})
 
 	result := readTableFull(table)
-	displayTableResultInTableView(result)
+	displayTableResultInTableView(table.Name, result)
 
-	displayTableResultInTableView(readTableFull(myTable2))
+	displayTableResultInTableView(myTable2.Name, readTableFull(myTable2))
+
+	err := createNewSequence("testSeq", 0, 1)
+	if err != nil {
+		fmt.Println(err)
+		fmt.Println("----------------")
+		return
+	}
+
+	sequenceTable, err := getTable("sequences")
+	displayTableResultInTableView(sequenceTable.Name, readTableFull(*sequenceTable))
 }
 
 func createTable(table TableDbo, createSquenceTable ...bool) {
-	//createSquenceTableVal := false
-	//if len(createSquenceTable) > 0 {
-	//	createSquenceTableVal = createSquenceTable[0]
-	//}
-	//
-	//if table.Name == "sequences" && !createSquenceTableVal {
-	//	fmt.Println("sequences table is reserved")
-	//	return
-	//}
-	//
-	// check for sequence table
-	//if _, err := os.Stat(dbPath + "sequences" + tableDataFileEnding); os.IsNotExist(err) {
-	//	createSequenceTable()
-	//}
+	createSquenceTableVal := false
+	if len(createSquenceTable) > 0 {
+		createSquenceTableVal = createSquenceTable[0]
+	}
+
+	if table.Name == "sequences" && !createSquenceTableVal {
+		fmt.Println("sequences table is reserved")
+		return
+	}
+
+	//check for sequence table
+	if _, err := os.Stat(dbPath + "sequences" + tableDataFileEnding); os.IsNotExist(err) && !createSquenceTableVal {
+		createSequenceTable()
+	}
 
 	// Table conf setup
 	confFileName := dbPath + table.Name + tableConfigFileEnding
@@ -331,8 +341,7 @@ func readTableFull(table TableDbo) []map[string]any {
 	return result
 }
 
-func displayTableResultInTableView(result []map[string]any) {
-	// get all column names
+func displayTableResultInTableView(tableName string, result []map[string]any) {
 	if len(result) == 0 {
 		fmt.Println("No data to display")
 		return
@@ -342,21 +351,72 @@ func displayTableResultInTableView(result []map[string]any) {
 	for colName := range result[0] {
 		columnNames = append(columnNames, colName)
 	}
-	// print column names
-	for _, colName := range columnNames {
-		fmt.Printf("%-20s", colName)
+	sort.Strings(columnNames)
+
+	colWidths := make(map[string]int)
+
+	for _, col := range columnNames {
+		colWidths[col] = len(col)
 	}
 
+	for _, row := range result {
+		for _, col := range columnNames {
+			val := formatTableValue(row[col])
+			if len(val) > colWidths[col] {
+				colWidths[col] = len(val)
+			}
+		}
+	}
+
+	totalWidth := 1 // starting "+"
+	for _, col := range columnNames {
+		totalWidth += colWidths[col] + 3 // space + content + space + "|"
+	}
+
+	// First seperator with table name
+	fmt.Print("+")
+
+	title := " " + tableName + " "
+	titleLen := len(title)
+
+	if titleLen > totalWidth-1 {
+		title = title[:totalWidth-1]
+		titleLen = len(title)
+	}
+
+	fmt.Print(title)
+	fmt.Print(strings.Repeat("-", totalWidth-1-titleLen))
 	fmt.Println()
 
-	// print rows
-	for _, row := range result {
-		for _, colName := range columnNames {
-			formatted := formatTableValue(row[colName])
-			fmt.Printf("%-20s", formatted)
+	printSeparator := func() {
+		fmt.Print("+")
+		for _, col := range columnNames {
+			fmt.Print(strings.Repeat("-", colWidths[col]+2))
+			fmt.Print("+")
 		}
 		fmt.Println()
 	}
+
+	// header
+	fmt.Print("|")
+	for _, col := range columnNames {
+		fmt.Printf(" %-*s |", colWidths[col], col)
+	}
+	fmt.Println()
+
+	printSeparator()
+
+	// content
+	for _, row := range result {
+		fmt.Print("|")
+		for _, col := range columnNames {
+			val := formatTableValue(row[col])
+			fmt.Printf(" %-*s |", colWidths[col], val)
+		}
+		fmt.Println()
+	}
+
+	printSeparator()
 }
 
 func formatTableValue(value any) string {
@@ -504,6 +564,25 @@ func AnyToByteArray(a any, length int) []byte {
 	return result
 }
 
+func createNewSequence(sequenceName string, startValue uint64, steps uint64) error {
+	sequenceTable, err := getTable("sequences")
+	if err != nil {
+		return fmt.Errorf("could not get sequence table: %s", err)
+	}
+
+	addTableEntry(*sequenceTable, map[string]any{
+		"sequence_name":  sequenceName,
+		"sequence_value": startValue,
+		"sequence_steps": steps,
+	})
+	return nil
+}
+
+func getSequence(sequenceName string) (*uint64, error) {
+	// I need to make entries editable :-(
+	return nil, fmt.Errorf("not implemented yet")
+}
+
 func getTable(tableName string) (*TableDbo, error) {
 	tableConfFileName := dbPath + tableName + tableConfigFileEnding
 
@@ -519,13 +598,14 @@ func getTable(tableName string) (*TableDbo, error) {
 	return &tableConf, nil
 }
 
-//func createSequenceTable() {
-//	sequenceTable := table{
-//		Name: "sequences",
-//		Columns: []column{
-//			helperNewColumn("sequence_name", String, false),
-//			helperNewColumn("sequence_value", Int, true),
-//		},
-//	}
-//	createTable(sequenceTable, true)
-//}
+func createSequenceTable() {
+	sequenceTable := TableDbo{
+		Name: "sequences",
+		Columns: []Column{
+			NewColumn("sequence_name", String, 255, false, true),
+			NewColumn("sequence_value", UInt, 8, false),
+			NewColumn("sequence_steps", UInt, 8, false),
+		},
+	}
+	createTable(sequenceTable, true)
+}
