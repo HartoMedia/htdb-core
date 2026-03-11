@@ -4,7 +4,6 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package main
 
 import (
-	"fmt"
 	"time"
 )
 
@@ -30,12 +29,14 @@ const (
 
 // other consts
 const (
-	dateLayout     = "2006-01-02"
-	dateTimeLayout = "2006-01-02 15:04:05"
+	dateLayout         = "2006-01-02"
+	dateTimeLayout     = "2006-01-02 15:04:05"
+	dateTimeNanoLayout = "2006-01-02 15:04:05.000000000"
 )
 
 // structs
 type Column struct {
+	Id         uint64    `json:"id"`
 	Name       string    `json:"name"`
 	Datatype   Datatypes `json:"datatype"`
 	IsPK       bool      `json:"isPK"`
@@ -53,11 +54,11 @@ func main() {
 	dbPath = "./mydb/"
 
 	columns := []Column{
-		NewColumn("id", UInt, 8, true, true),
-		NewColumn("name", String, 10, false),
-		NewColumn("birthday", Datetime, 8, false),
-		NewColumn("is_active", Boolean, 1, true),
-		NewColumn("salary", Float, 8, true),
+		NewColumn(0, "id", UInt, 8, true, true),
+		NewColumn(1, "name", String, 10, false),
+		NewColumn(2, "birthday", Datetime, 8, false),
+		NewColumn(3, "is_active", Boolean, 1, true),
+		NewColumn(4, "salary", Float, 8, true),
 	}
 	myTable := TableDbo{Name: "myTable", Columns: columns}
 
@@ -104,8 +105,8 @@ func main() {
 	})
 
 	columns2 := []Column{
-		NewColumn("id", UInt, 8, true, true),
-		NewColumn("name", String, 10, false),
+		NewColumn(0, "id", UInt, 8, true, true),
+		NewColumn(1, "name", String, 10, false),
 	}
 	myTable2 := TableDbo{Name: "myTable2", Columns: columns2}
 	createTable(myTable2)
@@ -119,28 +120,48 @@ func main() {
 		"name": "Martina",
 	})
 
-	result := readTableFull(table)
+	result := selectTableFull(table)
 	displayTableResultInTableView(table.Name, result)
 
-	displayTableResultInTableView(myTable2.Name, readTableFull(myTable2))
+	displayTableResultInTableView(myTable2.Name, selectTableFull(myTable2))
 
-	err := createNewSequence("testSeq", 0, 1)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
+	//err := createNewSequence("testSeq", 0, 1)
+	//if err != nil {
+	//	fmt.Println(err)
+	//	return
+	//}
 
-	sequenceTable, err := getTable("sequences")
-	if err != nil {
-		fmt.Println(err)
-	}
+	//sequenceTable, err := getTable("sequences")
+	//if err != nil {
+	//	fmt.Println(err)
+	//}
+	//
+	//testSeqVal, err := getSequence("testSeq")
+	//if testSeqVal == nil {
+	//	fmt.Println(err)
+	//}
+	//if sequenceTable != nil {
+	//	displayTableResultInTableView(sequenceTable.Name, selectTableFull(*sequenceTable))
+	//}
 
-	testSeqVal, err := getSequence("testSeq")
-	if testSeqVal == nil {
+	// Example filter: select entries where salary is greater than 100
+	filters := []FilterDbo{
+		{
+			"name",
+			like,
+			"a",
+		},
+	}
+	losMapos := selectEntries(myTable, filters)
 
-	}
-	fmt.Println(err)
-	if sequenceTable != nil {
-		displayTableResultInTableView(sequenceTable.Name, readTableFull(*sequenceTable))
-	}
+	displayTableResultInTableView("selectEntries", losMapos)
+
+	entryBeforeUpdate := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
+	displayTableResultInTableView("before update", entryBeforeUpdate)
+
+	entryBeforeUpdate[0]["name"] = "Thomas"
+	updateEntries(myTable2, entryBeforeUpdate[0])
+
+	entryAfterUpdate := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
+	displayTableResultInTableView("after update", entryAfterUpdate)
 }

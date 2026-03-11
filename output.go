@@ -121,5 +121,9 @@ func formatTimeValue(v time.Time) string {
 		return v.Format(dateLayout)
 	}
 
-	return v.Format(dateTimeLayout)
+	if v.Nanosecond() == 0 {
+		return v.Format(dateTimeLayout)
+	}
+
+	return v.Format(dateTimeNanoLayout)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"math"
@@ -56,6 +57,30 @@ func AnyToByteArray(a any, length int) []byte {
 	return result
 }
 
+func ByteArrayToAny(column Column, byteArr []byte) any {
+	var result any
+	switch column.Datatype {
+	case String:
+		result = string(bytes.TrimRight(byteArr, "\x00"))
+		break
+	case UInt:
+		result = uint64(binary.BigEndian.Uint64(byteArr))
+		break
+	case Float:
+		floatBits := binary.LittleEndian.Uint64(byteArr)
+		result = math.Float64frombits(floatBits)
+		break
+	case Datetime:
+		datetime := int64(binary.LittleEndian.Uint64(byteArr))
+		result = time.Unix(0, datetime)
+		break
+	case Boolean:
+		result = *ByteArrayToBool(byteArr)
+		break
+	}
+	return result
+}
+
 func TableToJSON(t TableDbo) (string, error) {
 	jsonBytes, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
@@ -69,4 +94,41 @@ func StringToFixedByteArray(s string, length uint64) []byte {
 	result := make([]byte, length)
 	copy(result, []byte(s))
 	return result
+}
+
+func findColumnByName(columns []Column, name string) (*Column, bool) {
+	for i := range columns {
+
+		if columns[i].Name == name {
+			return &columns[i], true
+		}
+	}
+	return nil, false
+}
+
+func toComparableStringValue(a any) (string, bool) {
+	// TODO return error instead of bool
+	switch x := a.(type) {
+	case string:
+		return x, true
+	}
+	return "vierer Kaktus", false
+}
+
+func toComparableFloatValue(v any) (float64, bool) {
+	// TODO return error instead of bool
+	switch x := v.(type) {
+	case int:
+		return float64(x), true
+	case int64:
+		return float64(x), true
+	case uint64:
+		return float64(x), true
+	case float64:
+		return x, true
+	case time.Time:
+		return float64(x.UnixNano()), true
+	default:
+		return 0, false
+	}
 }

@@ -1,11 +1,12 @@
 package main
 
-func NewColumn(name string, datatype Datatypes, dataLength uint64, isNullable bool, isPk ...bool) Column {
+func NewColumn(id uint64, name string, datatype Datatypes, dataLength uint64, isNullable bool, isPk ...bool) Column {
 	isPKVal := false
 	if len(isPk) > 0 {
 		isPKVal = isPk[0]
 	}
 	return Column{
+		Id:         id,
 		Name:       name,
 		Datatype:   datatype,
 		IsPK:       isPKVal,

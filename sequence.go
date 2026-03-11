@@ -6,9 +6,9 @@ func createSequenceTable() {
 	sequenceTable := TableDbo{
 		Name: "sequences",
 		Columns: []Column{
-			NewColumn("sequence_name", String, 255, false, true),
-			NewColumn("sequence_value", UInt, 8, false),
-			NewColumn("sequence_steps", UInt, 8, false),
+			NewColumn(0, "sequence_name", String, 255, false, true),
+			NewColumn(1, "sequence_value", UInt, 8, false),
+			NewColumn(2, "sequence_steps", UInt, 8, false),
 		},
 	}
 	createTable(sequenceTable, true)
