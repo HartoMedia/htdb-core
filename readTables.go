@@ -87,6 +87,7 @@ func selectTableFull(table TableDbo) []map[string]any {
 
 func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	var entries []map[string]any
+	seenPKs := make(map[any]struct{})
 
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 
@@ -181,14 +182,9 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 					resultEntry[col.Name] = aVal
 				}
 
-				hasDublicate := false
-
-				for _, entry := range entries {
-					if entry[primaryKeyField] == resultEntry[primaryKeyField] {
-						hasDublicate = true
-					}
-				}
-				if !hasDublicate {
+				pk := resultEntry[primaryKeyField]
+				if _, exists := seenPKs[pk]; !exists {
+					seenPKs[pk] = struct{}{}
 					entries = append(entries, resultEntry)
 				}
 			}
@@ -217,6 +213,8 @@ func filterMethodString(filterValue any, filter FilterDbo) bool {
 		return strings.HasSuffix(comparableValue, comparableFilter)
 	case like:
 		return strings.Contains(comparableValue, comparableFilter)
+	default:
+		fmt.Println("Not a valid filter type for numeric values")
 	}
 
 	return false
