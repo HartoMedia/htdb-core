@@ -159,8 +159,8 @@ func main() {
 	entryBeforeUpdate := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
 	displayTableResultInTableView("before update", entryBeforeUpdate)
 
-	entryBeforeUpdate[0]["name"] = "Thomas"
-	updateEntries(myTable2, entryBeforeUpdate[0])
+	//entryBeforeUpdate[0]["name"] = "Thomas"
+	//updateEntries(myTable2, entryBeforeUpdate[0])
 
 	entryAfterUpdate := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
 	displayTableResultInTableView("after update", entryAfterUpdate)
