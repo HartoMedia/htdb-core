@@ -93,7 +93,7 @@ func addTableEntry(table TableDbo, data map[string]any) {
 	columnCount := len(tableConf.Columns)
 	dataCount := len(data)
 	if columnCount != dataCount {
-		log.Fatalln("Column count (%d) does not match data count (%d)", columnCount, dataCount)
+		log.Fatalln("Column count (" + string(rune(columnCount)) + ") does not match data count (" + string(rune(dataCount)) + ")")
 	}
 
 	var content []byte
