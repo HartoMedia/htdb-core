@@ -86,12 +86,36 @@ func selectTableFull(table TableDbo) []map[string]any {
 }
 
 func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
+	type SelectEntriesTimings struct {
+		OpenFile             time.Duration
+		StatFile             time.Duration
+		PrepareFilter        time.Duration
+		ReadFilterValue      time.Duration
+		ConvertFilterValue   time.Duration
+		TypeCheck            time.Duration
+		ValidateEntry        time.Duration
+		ReadWholeEntry       time.Duration
+		ConvertWholeEntry    time.Duration
+		DeduplicateAndAppend time.Duration
+		Total                time.Duration
+	}
+
+	totalStart := time.Now()
+	timings := SelectEntriesTimings{}
+
 	var entries []map[string]any
 	seenPKs := make(map[any]struct{})
 
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 
+	// Step 1: open file
+	stepStart := time.Now()
 	file, err := os.Open(tableDataFileName)
+	timings.OpenFile += time.Since(stepStart)
+	if err != nil {
+		panic(err)
+	}
+	tableData, err := os.ReadFile(tableDataFileName)
 	if err != nil {
 		panic(err)
 	}
@@ -102,12 +126,15 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 		}
 	}(file)
 
-	fileStats, err := os.Stat(tableDataFileName)
-	if err != nil {
-		panic(err)
-	}
+	// Step 2: stat file
+	stepStart = time.Now()
+	//fileStats, err := os.Stat(tableDataFileName)
+	timings.StatFile += time.Since(stepStart)
 
 	for _, filter := range filters {
+		// Step 3: prepare filter metadata
+		stepStart = time.Now()
+
 		byteCountPerEntry := int64(1) // meta byte
 		offsetForField := int64(1)    // also meta byte
 		sizeOfField := int64(0)
@@ -123,28 +150,46 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 				} else {
 					offsetForField += int64(col.DataLength)
 				}
-				if col.IsPK {
-					primaryKeyField = col.Name
-				}
+			}
+			if col.IsPK {
+				primaryKeyField = col.Name
 			}
 		}
 
-		for i := int64(0); i < fileStats.Size(); i += byteCountPerEntry {
+		col, _ := findColumnByName(table.Columns, filter.fieldName)
+
+		timings.PrepareFilter += time.Since(stepStart)
+
+		for i := int64(0); i < int64(len(tableData)); i += byteCountPerEntry {
+			// Step 4: read filter field bytes
+			stepStart = time.Now()
 			buffer := make([]byte, sizeOfField)
-			_, err = file.ReadAt(buffer, i+offsetForField)
-			if err != nil {
-				panic(err)
-			}
+			//_, err = file.ReadAt(buffer, i+offsetForField)
+			buffer = tableData[i+offsetForField : i+offsetForField+sizeOfField]
+			timings.ReadFilterValue += time.Since(stepStart)
 
-			col, _ := findColumnByName(table.Columns, filter.fieldName)
-
+			// Step 5: convert filter field bytes
+			stepStart = time.Now()
 			filterValue := ByteArrayToAny(*col, buffer)
+			timings.ConvertFilterValue += time.Since(stepStart)
 
+			// Step 6: type check
+			stepStart = time.Now()
 			if reflect.TypeOf(filterValue) != reflect.TypeOf(filter.filterValue) {
-				fmt.Println("Type mismatch; type from DB: ", reflect.TypeOf(filterValue), " type from filter: ", reflect.TypeOf(filter.filterValue), "")
+				fmt.Println(
+					"Type mismatch; type from DB: ",
+					reflect.TypeOf(filterValue),
+					" type from filter: ",
+					reflect.TypeOf(filter.filterValue),
+					"",
+				)
+				timings.TypeCheck += time.Since(stepStart)
 				break
 			}
+			timings.TypeCheck += time.Since(stepStart)
 
+			// Step 7: validate entry
+			stepStart = time.Now()
 			var isValidEntry bool
 
 			switch reflect.TypeOf(filterValue) {
@@ -161,35 +206,56 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 			default:
 				fmt.Println("Not a valid Datatype from Database")
 			}
+			timings.ValidateEntry += time.Since(stepStart)
 
 			if isValidEntry {
+				// Step 8: read whole entry
+				stepStart = time.Now()
 				holeEntry := make([]byte, byteCountPerEntry)
-				_, err = file.ReadAt(holeEntry, i)
-				if err != nil {
-					panic(err)
-				}
+				//_, err = file.ReadAt(holeEntry, i)
+				holeEntry = tableData[i : i+byteCountPerEntry]
+				timings.ReadWholeEntry += time.Since(stepStart)
 
+				// Step 9: convert whole entry
+				stepStart = time.Now()
 				pointer := uint64(1)
 				resultEntry := make(map[string]any)
 				for _, col := range table.Columns {
-					a := holeEntry[pointer : col.DataLength+pointer]
-					pointer += col.DataLength
+					a := holeEntry[pointer : uint64(col.DataLength)+pointer]
+					pointer += uint64(col.DataLength)
 
-					var aVal any
-
-					aVal = ByteArrayToAny(col, a)
-
+					aVal := ByteArrayToAny(col, a)
 					resultEntry[col.Name] = aVal
 				}
+				timings.ConvertWholeEntry += time.Since(stepStart)
 
+				// Step 10: deduplicate + append
+				stepStart = time.Now()
 				pk := resultEntry[primaryKeyField]
 				if _, exists := seenPKs[pk]; !exists {
 					seenPKs[pk] = struct{}{}
 					entries = append(entries, resultEntry)
 				}
+				timings.DeduplicateAndAppend += time.Since(stepStart)
 			}
 		}
 	}
+
+	timings.Total = time.Since(totalStart)
+
+	fmt.Println("selectEntries timings:")
+	fmt.Println("  OpenFile:             ", timings.OpenFile)
+	fmt.Println("  StatFile:             ", timings.StatFile)
+	fmt.Println("  PrepareFilter:        ", timings.PrepareFilter)
+	fmt.Println("  ReadFilterValue:      ", timings.ReadFilterValue)
+	fmt.Println("  ConvertFilterValue:   ", timings.ConvertFilterValue)
+	fmt.Println("  TypeCheck:            ", timings.TypeCheck)
+	fmt.Println("  ValidateEntry:        ", timings.ValidateEntry)
+	fmt.Println("  ReadWholeEntry:       ", timings.ReadWholeEntry)
+	fmt.Println("  ConvertWholeEntry:    ", timings.ConvertWholeEntry)
+	fmt.Println("  DeduplicateAndAppend: ", timings.DeduplicateAndAppend)
+	fmt.Println("  Total:                ", timings.Total)
+
 	return entries
 }
 

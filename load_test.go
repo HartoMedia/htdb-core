@@ -43,9 +43,29 @@ func BenchmarkSelectEntries(b *testing.B) {
 		filters := []FilterDbo{
 			{
 				"id",
+				gt,
+				uint64(90000),
+			},
+			{
+				"id",
 				lt,
 				uint64(10000),
 			},
+			{
+				"name",
+				like,
+				"a",
+			},
+			//{
+			//	"name",
+			//	like,
+			//	"b",
+			//},
+			//{
+			//	"name",
+			//	like,
+			//	"c",
+			//},
 		}
 		selectEntries(myTable, filters)
 	}
