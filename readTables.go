@@ -30,62 +30,91 @@ type FilterDbo struct {
 }
 
 func selectTableFull(table TableDbo) []map[string]any {
-	tableDataFileName := dbPath + table.Name + tableDataFileEnding
+	startTotal := time.Now()
 
+	tableDataFileNameStart := time.Now()
+	tableDataFileName := dbPath + table.Name + tableDataFileEnding
+	fmt.Println("build file name took:", time.Since(tableDataFileNameStart))
+
+	readFileStart := time.Now()
 	dataFile, err := os.ReadFile(tableDataFileName)
+	fmt.Println("read file took:", time.Since(readFileStart))
 	if err != nil {
 		fmt.Println("Error opening file:")
 		fmt.Println(err)
 		return nil
 	}
 
-	// 1. split binary array into entries
-	// 2. read entry meta byte
-	// 3. read entry content
-	// 4. return entry as map
-
+	byteCountStart := time.Now()
 	byteCountPerEntry := 1 // meta byte
 	for _, col := range table.Columns {
 		byteCountPerEntry += int(col.DataLength)
 	}
+	fmt.Println("calculate byteCountPerEntry took:", time.Since(byteCountStart))
 
+	initStart := time.Now()
 	var result []map[string]any
-
 	var chunks [][]byte
+	fmt.Println("initialize slices took:", time.Since(initStart))
 
+	splitChunksStart := time.Now()
 	for i := 0; i < len(dataFile); i += byteCountPerEntry {
 		end := i + byteCountPerEntry
 
 		if end > len(dataFile) {
-			//fmt.Println(string(end) + " und " + string(len(dataFile)))
 			log.Fatalln("Error reading entries: There are not enough bytes left in the file. The File is corrupt and can not be used by the Database. Fix it manually and never ever thouch those files again. ╚(•⌂•)╝")
 			return nil
 		}
 
 		chunks = append(chunks, dataFile[i:end])
 	}
+	fmt.Println("split into chunks took:", time.Since(splitChunksStart))
+
+	parseChunksStart := time.Now()
+	var totalEntryParseTime time.Duration
+	var totalColumnSliceTime time.Duration
+	var totalByteArrayConvertTime time.Duration
+	var totalMapWriteTime time.Duration
 
 	for _, chunk := range chunks {
+		entryStart := time.Now()
+
 		pointer := uint64(1)
 		resultEntry := make(map[string]any)
+
 		for _, col := range table.Columns {
+			sliceStart := time.Now()
 			a := chunk[pointer : col.DataLength+pointer]
 			pointer += col.DataLength
+			totalColumnSliceTime += time.Since(sliceStart)
 
-			var aVal any
+			convertStart := time.Now()
+			aVal := ByteArrayToAny(col, a)
+			totalByteArrayConvertTime += time.Since(convertStart)
 
-			aVal = ByteArrayToAny(col, a)
-
+			mapWriteStart := time.Now()
 			resultEntry[col.Name] = aVal
+			totalMapWriteTime += time.Since(mapWriteStart)
 		}
 
+		appendStart := time.Now()
 		result = append(result, resultEntry)
+		totalMapWriteTime += time.Since(appendStart)
 
+		totalEntryParseTime += time.Since(entryStart)
 	}
+	fmt.Println("parse all chunks took:", time.Since(parseChunksStart))
+
+	fmt.Println("total entry parse time:", totalEntryParseTime)
+	fmt.Println("total column slice time:", totalColumnSliceTime)
+	fmt.Println("total ByteArrayToAny time:", totalByteArrayConvertTime)
+	fmt.Println("total map write/append time:", totalMapWriteTime)
+	fmt.Println("selectTableFull total took:", time.Since(startTotal))
+
 	return result
 }
 
-func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
+func oldSelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	type SelectEntriesTimings struct {
 		OpenFile             time.Duration
 		StatFile             time.Duration
@@ -255,6 +284,60 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	fmt.Println("  ConvertWholeEntry:    ", timings.ConvertWholeEntry)
 	fmt.Println("  DeduplicateAndAppend: ", timings.DeduplicateAndAppend)
 	fmt.Println("  Total:                ", timings.Total)
+
+	return entries
+}
+
+func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
+	var entries []map[string]any
+	tableDataFileName := dbPath + table.Name + tableDataFileEnding
+
+	file, err := os.Open(tableDataFileName)
+	if err != nil {
+		fmt.Println("Error opening file:")
+		fmt.Println(err)
+		return nil
+	}
+
+	tableData, err := os.ReadFile(tableDataFileName)
+	if err != nil {
+		fmt.Println("Error reading file:")
+		fmt.Println(err)
+		return nil
+	}
+	defer func(file *os.File) {
+		err := file.Close()
+		if err != nil {
+			panic(err)
+		}
+	}(file)
+
+	byteCountPerEntry := uint64(1) // meta byte
+	for _, col := range table.Columns {
+		byteCountPerEntry += uint64(col.DataLength)
+	}
+
+	entryPos := selectEntryPositions(table, filters, tableData, int64(byteCountPerEntry))
+	fmt.Println("entryPos:", entryPos)
+
+	for _, position := range entryPos {
+
+		holeEntry := make([]byte, byteCountPerEntry)
+		//_, err = file.ReadAt(holeEntry, i)
+		holeEntry = tableData[position : position+byteCountPerEntry]
+
+		// Step 9: convert whole entry
+		pointer := uint64(1)
+		resultEntry := make(map[string]any)
+		for _, col := range table.Columns {
+			a := holeEntry[pointer : uint64(col.DataLength)+pointer]
+			pointer += uint64(col.DataLength)
+
+			aVal := ByteArrayToAny(col, a)
+			resultEntry[col.Name] = aVal
+		}
+		entries = append(entries, resultEntry)
+	}
 
 	return entries
 }

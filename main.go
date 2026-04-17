@@ -4,6 +4,7 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package main
 
 import (
+	"fmt"
 	"time"
 )
 
@@ -164,4 +165,23 @@ func main() {
 
 	entryAfterUpdate := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
 	displayTableResultInTableView("after update", entryAfterUpdate)
+
+	fmt.Println("-------------------------------")
+	fmt.Println()
+	fmt.Println()
+	fmt.Println()
+	fmt.Println()
+	fmt.Println()
+
+	everything := selectTableFull(table)
+	displayTableResultInTableView("everything", everything)
+
+	deleted := deleteEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
+	displayTableResultInTableView("deleted", deleted)
+
+	s := selectEntries(table, []FilterDbo{{"id", equals, uint64(1)}})
+	displayTableResultInTableView("selectEntries", s)
+
+	s = selectTableFull(table)
+	displayTableResultInTableView("selectTableFull", s)
 }

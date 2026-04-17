@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"math"
+	"sort"
 	"time"
 )
 
@@ -131,4 +132,19 @@ func toComparableFloatValue(v any) (float64, bool) {
 	default:
 		return 0, false
 	}
+}
+
+func existsUint64(slice []uint64, target uint64) bool {
+	for _, v := range slice {
+		if v == target {
+			return true
+		}
+	}
+	return false
+}
+
+func sortDesc(nums []uint64) {
+	sort.Slice(nums, func(i, j int) bool {
+		return nums[i] > nums[j]
+	})
 }
