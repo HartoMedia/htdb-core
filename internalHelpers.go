@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func ByteArrayToBool(b []byte) *bool {
+func byteArrayToBool(b []byte) *bool {
 	if len(b) == 0 {
 		return nil
 	}
@@ -28,12 +28,12 @@ func ByteArrayToBool(b []byte) *bool {
 	}
 }
 
-func AnyToByteArray(a any, length int) []byte {
+func anyToByteArray(a any, length int) []byte {
 	var result []byte
 	switch aVal := a.(type) {
 	case string:
 		result = make([]byte, length)
-		result = StringToFixedByteArray(aVal, uint64(length))
+		result = stringToFixedByteArray(aVal, uint64(length))
 		break
 	case uint64:
 		result = make([]byte, 8)
@@ -58,7 +58,7 @@ func AnyToByteArray(a any, length int) []byte {
 	return result
 }
 
-func ByteArrayToAny(column Column, byteArr []byte) any {
+func byteArrayToAny(column Column, byteArr []byte) any {
 	var result any
 	switch column.Datatype {
 	case String:
@@ -76,13 +76,13 @@ func ByteArrayToAny(column Column, byteArr []byte) any {
 		result = time.Unix(0, datetime)
 		break
 	case Boolean:
-		result = *ByteArrayToBool(byteArr)
+		result = *byteArrayToBool(byteArr)
 		break
 	}
 	return result
 }
 
-func TableToJSON(t TableDbo) (string, error) {
+func tableToJSON(t TableDbo) (string, error) {
 	jsonBytes, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
 		return "", err
@@ -91,7 +91,7 @@ func TableToJSON(t TableDbo) (string, error) {
 	return string(jsonBytes), nil
 }
 
-func StringToFixedByteArray(s string, length uint64) []byte {
+func stringToFixedByteArray(s string, length uint64) []byte {
 	result := make([]byte, length)
 	copy(result, []byte(s))
 	return result

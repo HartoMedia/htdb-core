@@ -65,7 +65,7 @@ func selectEntryPositions(table TableDbo, filters []FilterDbo, tableData []byte,
 
 			// Step 5: convert filter field bytes
 			stepStart = time.Now()
-			filterValue := ByteArrayToAny(*col, buffer)
+			filterValue := byteArrayToAny(*col, buffer)
 			timings.ConvertFilterValue += time.Since(stepStart)
 
 			// Step 6: type check
@@ -116,7 +116,7 @@ func selectEntryPositions(table TableDbo, filters []FilterDbo, tableData []byte,
 
 	timings.Total = time.Since(totalStart)
 
-	fmt.Println("selectEntries timings:")
+	fmt.Println("SelectEntries timings:")
 	fmt.Println("  OpenFile:             ", timings.OpenFile)
 	fmt.Println("  StatFile:             ", timings.StatFile)
 	fmt.Println("  PrepareFilter:        ", timings.PrepareFilter)

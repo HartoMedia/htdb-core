@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func displayTableResultInTableView(tableName string, result []map[string]any) {
+func DisplayTableResultInTableView(tableName string, result []map[string]any) {
 	if len(result) == 0 {
 		fmt.Println("No data to display")
 		return

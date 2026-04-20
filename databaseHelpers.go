@@ -10,7 +10,7 @@ func NewColumn(id uint64, name string, datatype Datatypes, dataLength uint64, is
 		Name:       name,
 		Datatype:   datatype,
 		IsPK:       isPKVal,
-		IsNullable: isNullable,
+		IsNilable:  isNullable,
 		DataLength: dataLength,
 	}
 }

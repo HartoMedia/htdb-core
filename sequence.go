@@ -11,16 +11,16 @@ func createSequenceTable() {
 			NewColumn(2, "sequence_steps", UInt, 8, false),
 		},
 	}
-	createTable(sequenceTable, true)
+	CreateTable(sequenceTable, true)
 }
 
-func createNewSequence(sequenceName string, startValue uint64, steps uint64) error {
-	sequenceTable, err := getTable("sequences")
+func CreateNewSequence(sequenceName string, startValue uint64, steps uint64) error {
+	sequenceTable, err := GetTable("sequences")
 	if err != nil {
 		return fmt.Errorf("could not get sequence table: %s", err)
 	}
 
-	addTableEntry(*sequenceTable, map[string]any{
+	InsertEntry(*sequenceTable, map[string]any{
 		"sequence_name":  sequenceName,
 		"sequence_value": startValue,
 		"sequence_steps": steps,
@@ -28,7 +28,7 @@ func createNewSequence(sequenceName string, startValue uint64, steps uint64) err
 	return nil
 }
 
-func getSequence(sequenceName string) (*uint64, error) {
+func GetSequence(sequenceName string) (*uint64, error) {
 	// TODO I need to make entries editable :-(
 	fmt.Println("getSequence for sequenceName: " + sequenceName)
 	return nil, fmt.Errorf("not implemented yet")

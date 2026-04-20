@@ -29,7 +29,7 @@ type FilterDbo struct {
 	filterValue any
 }
 
-func selectTableFull(table TableDbo) []map[string]any {
+func SelectTableFull(table TableDbo) []map[string]any {
 	startTotal := time.Now()
 
 	tableDataFileNameStart := time.Now()
@@ -89,7 +89,7 @@ func selectTableFull(table TableDbo) []map[string]any {
 			totalColumnSliceTime += time.Since(sliceStart)
 
 			convertStart := time.Now()
-			aVal := ByteArrayToAny(col, a)
+			aVal := byteArrayToAny(col, a)
 			totalByteArrayConvertTime += time.Since(convertStart)
 
 			mapWriteStart := time.Now()
@@ -107,9 +107,9 @@ func selectTableFull(table TableDbo) []map[string]any {
 
 	fmt.Println("total entry parse time:", totalEntryParseTime)
 	fmt.Println("total column slice time:", totalColumnSliceTime)
-	fmt.Println("total ByteArrayToAny time:", totalByteArrayConvertTime)
+	fmt.Println("total byteArrayToAny time:", totalByteArrayConvertTime)
 	fmt.Println("total map write/append time:", totalMapWriteTime)
-	fmt.Println("selectTableFull total took:", time.Since(startTotal))
+	fmt.Println("SelectTableFull total took:", time.Since(startTotal))
 
 	return result
 }
@@ -199,7 +199,7 @@ func oldSelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 
 			// Step 5: convert filter field bytes
 			stepStart = time.Now()
-			filterValue := ByteArrayToAny(*col, buffer)
+			filterValue := byteArrayToAny(*col, buffer)
 			timings.ConvertFilterValue += time.Since(stepStart)
 
 			// Step 6: type check
@@ -253,7 +253,7 @@ func oldSelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 					a := holeEntry[pointer : uint64(col.DataLength)+pointer]
 					pointer += uint64(col.DataLength)
 
-					aVal := ByteArrayToAny(col, a)
+					aVal := byteArrayToAny(col, a)
 					resultEntry[col.Name] = aVal
 				}
 				timings.ConvertWholeEntry += time.Since(stepStart)
@@ -272,7 +272,7 @@ func oldSelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 
 	timings.Total = time.Since(totalStart)
 
-	fmt.Println("selectEntries timings:")
+	fmt.Println("SelectEntries timings:")
 	fmt.Println("  OpenFile:             ", timings.OpenFile)
 	fmt.Println("  StatFile:             ", timings.StatFile)
 	fmt.Println("  PrepareFilter:        ", timings.PrepareFilter)
@@ -288,7 +288,7 @@ func oldSelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	return entries
 }
 
-func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
+func SelectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	var entries []map[string]any
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 
@@ -333,7 +333,7 @@ func selectEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 			a := holeEntry[pointer : uint64(col.DataLength)+pointer]
 			pointer += uint64(col.DataLength)
 
-			aVal := ByteArrayToAny(col, a)
+			aVal := byteArrayToAny(col, a)
 			resultEntry[col.Name] = aVal
 		}
 		entries = append(entries, resultEntry)

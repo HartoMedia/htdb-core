@@ -5,7 +5,7 @@ import (
 	"os"
 )
 
-func deleteEntries(table TableDbo, filters []FilterDbo) []map[string]any {
+func DeleteEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 	var entries []map[string]any
 	tableDataFileName := dbPath + table.Name + tableDataFileEnding
 
@@ -52,7 +52,7 @@ func deleteEntries(table TableDbo, filters []FilterDbo) []map[string]any {
 			a := holeEntry[pointer : uint64(col.DataLength)+pointer]
 			pointer += uint64(col.DataLength)
 
-			aVal := ByteArrayToAny(col, a)
+			aVal := byteArrayToAny(col, a)
 			resultEntry[col.Name] = aVal
 		}
 		entries = append(entries, resultEntry)

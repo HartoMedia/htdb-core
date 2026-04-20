@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-func createTable(table TableDbo, createSquenceTable ...bool) {
+func CreateTable(table TableDbo, createSquenceTable ...bool) {
 	createSquenceTableVal := false
 	if len(createSquenceTable) > 0 {
 		createSquenceTableVal = createSquenceTable[0]
@@ -30,7 +30,7 @@ func createTable(table TableDbo, createSquenceTable ...bool) {
 		fmt.Println(err)
 		return
 	}
-	jsonData, err := TableToJSON(table)
+	jsonData, err := tableToJSON(table)
 	_, err = confFile.Write([]byte(jsonData))
 	if err != nil {
 		fmt.Println(err)
@@ -61,7 +61,7 @@ func createTable(table TableDbo, createSquenceTable ...bool) {
 	}
 }
 
-func getTable(tableName string) (*TableDbo, error) {
+func GetTable(tableName string) (*TableDbo, error) {
 	tableConfFileName := dbPath + tableName + tableConfigFileEnding
 
 	tableConfFile, err := os.ReadFile(tableConfFileName)
@@ -74,6 +74,15 @@ func getTable(tableName string) (*TableDbo, error) {
 	err = json.Unmarshal(tableConfFile, &tableConf)
 
 	return &tableConf, nil
+}
+
+func DropTable(tableName string) (bool, error) {
+	tableConfFileName := dbPath + tableName + tableConfigFileEnding
+	err := os.Remove(tableConfFileName)
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func addTableEntry(table TableDbo, data map[string]any) {
@@ -100,7 +109,7 @@ func addTableEntry(table TableDbo, data map[string]any) {
 
 	//for _, entry := range data {
 	for _, columname := range tableConf.Columns {
-		entryResult := AnyToByteArray(data[columname.Name], int(columname.DataLength))
+		entryResult := anyToByteArray(data[columname.Name], int(columname.DataLength))
 
 		content = append(content, entryResult...)
 	}

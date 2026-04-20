@@ -20,7 +20,7 @@ func BenchmarkSelectEntries(b *testing.B) {
 	}
 	myTable := TableDbo{Name: "myTable", Columns: columns}
 
-	createTable(myTable)
+	CreateTable(myTable)
 
 	for n := 0; n < 100_000; n++ {
 		randomName := RandStringBytes(10)
@@ -28,7 +28,7 @@ func BenchmarkSelectEntries(b *testing.B) {
 		randomBoolean := RandBool()
 		randomSalary := rand.Float64()
 
-		addTableEntry(myTable, map[string]any{
+		InsertEntry(myTable, map[string]any{
 			"id":        uint64(n),
 			"name":      randomName,
 			"birthday":  randomBirthday,
@@ -67,7 +67,7 @@ func BenchmarkSelectEntries(b *testing.B) {
 			//	"c",
 			//},
 		}
-		selectEntries(myTable, filters)
+		SelectEntries(myTable, filters)
 	}
 }
 
@@ -83,7 +83,7 @@ func BenchmarkSelectTableFull(b *testing.B) {
 	}
 	myTable := TableDbo{Name: "myTable", Columns: columns}
 
-	createTable(myTable)
+	CreateTable(myTable)
 
 	for n := 0; n < 100_000; n++ {
 		randomName := RandStringBytes(10)
@@ -91,7 +91,7 @@ func BenchmarkSelectTableFull(b *testing.B) {
 		randomBoolean := RandBool()
 		randomSalary := rand.Float64()
 
-		addTableEntry(myTable, map[string]any{
+		InsertEntry(myTable, map[string]any{
 			"id":        uint64(n),
 			"name":      randomName,
 			"birthday":  randomBirthday,
@@ -103,7 +103,7 @@ func BenchmarkSelectTableFull(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		selectTableFull(myTable)
+		SelectTableFull(myTable)
 	}
 }
 
